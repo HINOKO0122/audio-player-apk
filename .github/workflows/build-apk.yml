@@ -48,6 +48,11 @@ jobs:
             "server": {
               "cleartext": true,
               "allowNavigation": ["*"]
+            },
+            "plugins": {
+              "CapacitorHttp": {
+                "enabled": true
+              }
             }
           }
           EOF
