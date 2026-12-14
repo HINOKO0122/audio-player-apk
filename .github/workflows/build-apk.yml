@@ -56,13 +56,27 @@ jobs:
 
       - name: Allow cleartext HTTP for local server
         run: |
+          mkdir -p android/app/src/main/res/xml
+          cat << 'EOF' > android/app/src/main/res/xml/network_security_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <network-security-config>
+            <base-config cleartextTrafficPermitted="true">
+              <trust-anchors>
+                <certificates src="system" />
+              </trust-anchors>
+            </base-config>
+          </network-security-config>
+          EOF
+
           python3 -c '
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text(encoding="utf-8")
           if "android:usesCleartextTraffic" not in text:
               text = text.replace("<application", "<application android:usesCleartextTraffic=\"true\"", 1)
-              manifest.write_text(text, encoding="utf-8")
+          if "android:networkSecurityConfig" not in text:
+              text = text.replace("<application", "<application android:networkSecurityConfig=\"@xml/network_security_config\"", 1)
+          manifest.write_text(text, encoding="utf-8")
           '
 
       - name: Build Debug APK
