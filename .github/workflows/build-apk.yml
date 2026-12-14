@@ -40,6 +40,17 @@ jobs:
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Audio Player" "com.example.audioplayer" --web-dir=www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.example.audioplayer",
+            "appName": "Audio Player",
+            "webDir": "www",
+            "server": {
+              "cleartext": true,
+              "allowNavigation": ["*"]
+            }
+          }
+          EOF
           npx cap add android
           npx cap sync android
 
