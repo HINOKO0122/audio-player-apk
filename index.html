@@ -3223,28 +3223,33 @@
 
     async function checkYtServerHealth() {
       const base = getYtServerBaseUrl();
+      const targetUrl = base ? `${base}/api/health` : "(URL未入力)";
+      console.log("YtServer Health Check Clicked. Input value:", ytServerUrlInput ? ytServerUrlInput.value : "N/A", "Parsed base:", base, "Target URL:", targetUrl);
+
       if (!base) {
         ytStatusText.textContent = "サーバーURLを入力してください";
         return false;
       }
       saveSettings();
-      ytStatusText.textContent = `接続確認中... (${base})`;
+      ytStatusText.textContent = `接続確認中... (${targetUrl})`;
       try {
-        const res = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(5000) });
+        const res = await fetch(targetUrl, { signal: AbortSignal.timeout(5000) });
         if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
         const data = await res.json();
         if (!data.ytDlp) {
-          ytStatusText.textContent = `接続OK (${base}) [yt-dlp未検出]`;
+          ytStatusText.textContent = `接続OK (${targetUrl}) [yt-dlp未検出]`;
           return false;
         }
         ytStatusText.textContent = data.ffmpeg
-          ? `接続OK (${base}) [yt-dlp/ffmpeg利用可]`
-          : `接続OK (${base}) [yt-dlp利用可/M4A推奨]`;
+          ? `接続OK (${targetUrl}) [yt-dlp/ffmpeg利用可]`
+          : `接続OK (${targetUrl}) [yt-dlp利用可/M4A推奨]`;
         return true;
       } catch (err) {
-        const errDetail = err.name === "TimeoutError" ? "タイムアウト (5秒)" : (err.message || String(err));
-        ytStatusText.textContent = `未接続: ${base} (${errDetail})`;
-        console.error("YtServer Health Check Failed:", base, err);
+        const errType = err.name || "Error";
+        const errMessage = err.message || String(err);
+        const errDetail = errType === "TimeoutError" ? "タイムアウト (5秒)" : `${errType}: ${errMessage}`;
+        ytStatusText.textContent = `未接続: ${targetUrl} (${errDetail})`;
+        console.error("YtServer Health Check Failed:", targetUrl, "Error Name:", errType, "Error Message:", errMessage, err);
         return false;
       }
     }
