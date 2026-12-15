@@ -3342,12 +3342,55 @@
         signal: AbortSignal.timeout(190000)
       });
 
+      const contentType = res.headers.get("content-type") || "";
+
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.detail || `HTTP ${res.status}`);
+        let errMessage = `HTTP ${res.status} ${res.statusText}`;
+        if (contentType.includes("application/json")) {
+          const errJson = await res.json().catch(() => ({}));
+          errMessage = errJson.detail || errJson.message || errMessage;
+        } else {
+          const errText = await res.text().catch(() => "");
+          if (errText) errMessage = errText.slice(0, 200);
+        }
+        throw new Error(errMessage);
       }
 
       const blob = await res.blob();
+      
+      // 1. 取得した blob の size と type、および先頭数文字（テキスト/JSONになっていないか）をコンソールや画面表示で確認
+      const blobSize = blob.size;
+      const blobType = blob.type || "(empty type)";
+
+      const headSlice = blob.slice(0, 100);
+      const headText = await headSlice.text().catch(() => "(read error)");
+      const headBuffer = await headSlice.arrayBuffer();
+      const headBytes = Array.from(new Uint8Array(headBuffer)).slice(0, 16)
+        .map(b => b.toString(16).padStart(2, '0')).join(' ');
+
+      console.log("[Download Debug]", {
+        url: item.webpageUrl,
+        format: fmt,
+        status: res.status,
+        contentType,
+        blobSize,
+        blobType,
+        headText,
+        headHex: headBytes
+      });
+
+      // 2. レスポンスが音声バイナリでない場合やサイズが異常な場合にわかりやすいエラーメッセージを出す
+      const isJsonOrHtml = contentType.includes("json") || contentType.includes("html") ||
+                           headText.trim().startsWith("{") || headText.trim().startsWith("[") ||
+                           headText.trim().toLowerCase().startsWith("<!doctype");
+
+      if (isJsonOrHtml || blobSize < 1000) {
+        const detail = `受信データが音声ファイルではありません (サイズ: ${blobSize} bytes, type: ${blobType}, content-type: ${contentType})\n先頭内容: ${headText.slice(0, 80)}`;
+        ytStatusText.textContent = `エラー: サーバーから音声ではなくテキスト/JSONが返されました`;
+        console.error("[Download Error]", detail);
+        throw new Error(detail);
+      }
+
       const encodedName = res.headers.get("X-Track-Filename");
       const decodedName = encodedName
         ? decodeURIComponent(encodedName)
@@ -3356,7 +3399,7 @@
       const file = new File([blob], decodedName, { type: mime });
 
       await handleFilesAdded([file], { skipAutoSort: true });
-      ytStatusText.textContent = `追加完了: ${decodedName}`;
+      ytStatusText.textContent = `追加完了: ${decodedName} (${Math.round(blobSize / 1024)} KB)`;
     }
 
     ytServerUrlInput.addEventListener("change", saveSettings);
