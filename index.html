@@ -3183,12 +3183,18 @@
 
       await dbPutMany(TRACK_STORE, newRecords);
 
-      newRecords.forEach((rec) => {
-        tracks.push({
-          ...rec,
-          url: URL.createObjectURL(rec.blob)
-        });
-      });
+       newRecords.forEach((rec) => {
+         console.log("[Download Debug - Step 3: IndexedDB Put & ObjectURL]", {
+           id: rec.id,
+           name: rec.name,
+           blobSize: rec.blob.size,
+           blobType: rec.blob.type
+         });
+         tracks.push({
+           ...rec,
+           url: URL.createObjectURL(rec.blob)
+         });
+       });
 
       const activePl = getActivePlaylist();
       if (activePl) {
@@ -3358,7 +3364,7 @@
 
       const blob = await res.blob();
       
-      // 1. 取得した blob の size と type、および先頭数文字（テキスト/JSONになっていないか）をコンソールや画面表示で確認
+      // 1. 取得した blob の size と type、および先頭数バイト/文字（テキスト/JSONになっていないか）を確認
       const blobSize = blob.size;
       const blobType = blob.type || "(empty type)";
 
@@ -3368,7 +3374,7 @@
       const headBytes = Array.from(new Uint8Array(headBuffer)).slice(0, 16)
         .map(b => b.toString(16).padStart(2, '0')).join(' ');
 
-      console.log("[Download Debug]", {
+      console.log("[Download Debug - Step 1: Response Received]", {
         url: item.webpageUrl,
         format: fmt,
         status: res.status,
@@ -3379,7 +3385,6 @@
         headHex: headBytes
       });
 
-      // 2. レスポンスが音声バイナリでない場合やサイズが異常な場合にわかりやすいエラーメッセージを出す
       const isJsonOrHtml = contentType.includes("json") || contentType.includes("html") ||
                            headText.trim().startsWith("{") || headText.trim().startsWith("[") ||
                            headText.trim().toLowerCase().startsWith("<!doctype");
@@ -3397,6 +3402,12 @@
         : `${item.title || "track"}.${fmt}`;
       const mime = blob.type || (fmt === "mp3" ? "audio/mpeg" : "audio/mp4");
       const file = new File([blob], decodedName, { type: mime });
+
+      console.log("[Download Debug - Step 2: File Object Created]", {
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type
+      });
 
       await handleFilesAdded([file], { skipAutoSort: true });
       ytStatusText.textContent = `追加完了: ${decodedName} (${Math.round(blobSize / 1024)} KB)`;
