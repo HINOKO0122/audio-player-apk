@@ -3190,11 +3190,31 @@
            blobSize: rec.blob.size,
            blobType: rec.blob.type
          });
+          // 1. 各トラック生成・保存時のBlob詳細ログ（サイズ・MIME・先頭HEX）
+          const headSliceLog = rec.blob.slice(0, 16);
+          const headBufLog = await headSliceLog.arrayBuffer().catch(() => null);
+          const headHexLog = headBufLog ? Array.from(new Uint8Array(headBufLog)).map(b => b.toString(16).padStart(2, '0')).join(' ') : "N/A";
+          console.log("[Download Debug - Step 3: IndexedDB Put & ObjectURL]", {
+            id: rec.id,
+            name: rec.name,
+            blobSize: rec.blob.size,
+            blobType: rec.blob.type,
+            headHex: headHexLog
+          });
+
          tracks.push({
            ...rec,
            url: URL.createObjectURL(rec.blob)
          });
        });
+         // 2. 受信・IndexedDB保存時のBlob検証（サイズ、MIME、先頭バイト/hex）
+         console.log(`[Blob Integrity Check - Track ${rec.id}]`, {
+           name: rec.name,
+           size: rec.blob.size,
+           type: rec.blob.type,
+           sliceType: rec.blob.slice(0, 16).type
+         });
+
 
       const activePl = getActivePlaylist();
       if (activePl) {
@@ -3391,8 +3411,9 @@
 
       if (isJsonOrHtml || blobSize < 1000) {
         const detail = `受信データが音声ファイルではありません (サイズ: ${blobSize} bytes, type: ${blobType}, content-type: ${contentType})\n先頭内容: ${headText.slice(0, 80)}`;
-        ytStatusText.textContent = `エラー: サーバーから音声ではなくテキスト/JSONが返されました`;
-        console.error("[Download Error]", detail);
+        ytStatusText.textContent = `エラー: 非音声データ受信 (${blobSize}B, type:${blobType}, headHex:${headBytes.slice(0, 18)}...)`;
+        console.error("[Download Error]", detail, { headHex: headBytes });
+        window.alert(`【再生/取得エラー】\n${detail}\n先頭HEX: ${headBytes}`);
         throw new Error(detail);
       }
 
