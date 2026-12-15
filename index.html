@@ -3860,6 +3860,15 @@
       playNext(false);
     });
 
+    audio.addEventListener("error", (e) => {
+      const err = audio.error;
+      const errCode = err ? err.code : "unknown";
+      const errMessage = err ? err.message : "unknown";
+      console.error("Audio Element Error:", errCode, errMessage, e);
+      ytStatusText.textContent = `音声再生エラー (code ${errCode}): ${errMessage}`;
+      window.alert(`音声の再生に失敗しました (エラーコード: ${errCode})\n${errMessage}`);
+    });
+
     audio.addEventListener("play", () => {
       audio.volume = masterVolume;
       audio.playbackRate = playbackRate;
